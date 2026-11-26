@@ -5,7 +5,7 @@ let csrfToken = '';
 let pendingEmail = '';
 
 function showView(id) {
-  ['view-login', 'view-home', 'view-hv', 'view-hv-folder', 'view-org'].forEach((viewId) => {
+  ['view-login', 'view-home', 'view-hv', 'view-hv-folder', 'view-org', 'view-gestion'].forEach((viewId) => {
     const el = $(viewId);
     if (el) el.classList.toggle('hidden', viewId !== id);
   });
@@ -555,6 +555,7 @@ function renderFicha(f, progreso) {
     ['Acudiente', f.acudiente_nombre ? `${f.acudiente_nombre}${f.acudiente_contacto ? ` · ${f.acudiente_contacto}` : ''}` : '—'],
     ['Riesgo ARL', f.riesgo_arl_label || f.riesgo_arl || 'Pendiente'],
     ['Próximo examen', f.proximo_examen_medico ? formatFecha(f.proximo_examen_medico) : 'Se calcula con examen + riesgo ARL'],
+    ['Terminación del contrato', progreso?.proxima_terminacion_contrato ? formatFecha(progreso.proxima_terminacion_contrato) : 'Sin fecha de terminación'],
     ['Cumpleaños', f.fecha_nacimiento ? formatCumple(f.fecha_nacimiento) : 'Pendiente (al cargar la cédula)'],
     ['Archivos', faltan > 0 ? `Faltan ${faltan}` : `${progreso?.cargados || 0}/${progreso?.requeridos || 0} listos`]
   ];
@@ -1016,6 +1017,10 @@ function aplicarRutaAutenticado() {
   }
   if (hash === '#org' || hash.startsWith('#org/')) {
     if (typeof window.abrirOrganizador === 'function') window.abrirOrganizador(hash);
+    return;
+  }
+  if (hash === '#gestion' || hash.startsWith('#gestion/')) {
+    if (typeof window.abrirGestion === 'function') window.abrirGestion(hash);
     return;
   }
   showView('view-home');
@@ -1909,6 +1914,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupForms();
   setupHojasVida();
   if (typeof window.setupOrganizador === 'function') window.setupOrganizador();
+  if (typeof window.setupGestion === 'function') window.setupGestion();
   setupUpdateCheck();
   $('btnLogout')?.addEventListener('click', doLogout);
   document.querySelectorAll('.js-logout').forEach((btn) => btn.addEventListener('click', doLogout));

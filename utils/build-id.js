@@ -19,7 +19,11 @@ const WATCHED = [
   'utils/pdf-pack.js',
   'utils/organizador-catalogo.js',
   'routes/organizador.js',
-  'public/js/organizador.js'
+  'public/js/organizador.js',
+  'routes/gestion.js',
+  'public/js/gestion.js',
+  'utils/laboral.js',
+  'utils/gestion-datos.js'
 ];
 
 function getBuildId() {

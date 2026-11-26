@@ -1911,6 +1911,18 @@ body {
   padding: 10px 14px;
 }
 
+#view-gestion .org-task {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+
+#kardexLista .org-task { cursor: pointer; }
+
+#view-gestion .org-task h5 { text-align: left; }
+
 .org-select-pill,
 #view-org .hv-toolbar select {
   appearance: none;

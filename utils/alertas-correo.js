@@ -14,6 +14,7 @@ const {
   limitePreaviso
 } = require('./documentos-catalogo');
 const { eventosDesdeBanco } = require('./organizador-banco');
+const { eventosOperacion } = require('./gestion-datos');
 const { enriquecerEvento, TEMATICAS, diasAvisoFrecuencia, horasAvisoFrecuencia, avisoHoraValida, avisoUsaHoraFija } = require('./organizador-catalogo');
 const { fechaIso } = require('./documentos-catalogo');
 
@@ -143,7 +144,8 @@ async function recogerAlertasOrganizador() {
     const eventos = await db.query('SELECT * FROM org_agenda WHERE activo = 1');
     const agenda = [
       ...eventos.map((e) => enriquecerEvento(e)),
-      ...(await eventosDesdeBanco())
+      ...(await eventosDesdeBanco()),
+      ...(await eventosOperacion())
     ].filter((e) => e.clave !== 'preaviso' && (e.fecha_estado === 'vencido' || e.fecha_estado === 'por_vencer'))
       .map((e) => ({
         titulo: e.titulo,

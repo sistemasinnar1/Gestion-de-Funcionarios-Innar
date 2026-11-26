@@ -44,6 +44,16 @@
     fillSelect($('orgFiltroTema'), catalogo.tematicas, '<option value="">Todas las temáticas</option>');
     fillSelect($('orgTareaTema'), catalogo.tematicas);
     fillSelect($('orgFiltroAgendaTipo'), catalogo.tipos_agenda, '<option value="">Todos los tipos</option>');
+    const filtroArchivo = $('orgFiltroArchivo');
+    if (filtroArchivo) {
+      const temas = Object.entries(catalogo.tematicas || {}).map(([id, label]) =>
+        `<option value="tema:${escapeHtml(id)}">Tareas · ${escapeHtml(label)}</option>`).join('');
+      const tipos = Object.entries(catalogo.tipos_agenda || {}).map(([id, label]) =>
+        `<option value="tipo:${escapeHtml(id)}">Cronograma · ${escapeHtml(label)}</option>`).join('');
+      filtroArchivo.innerHTML = '<option value="">Todas las temáticas y tipos</option>'
+        + temas
+        + tipos;
+    }
     fillSelect($('orgAgendaTipo'), catalogo.tipos_agenda);
     fillSelect($('orgAgendaPeriodo'), catalogo.periodicidades);
     return catalogo;
@@ -166,7 +176,7 @@
     }
   }
 
-  const ARCHIVO_HINT = 'Tareas ya cerradas. Aunque no pidan justificación, queda la fecha y hora en que se marcaron como completadas, y la prueba si se adjuntó.';
+  const ARCHIVO_HINT = 'Tareas cerradas y eventos del cronograma ya realizados. Si el evento es periódico, esta fecha queda aquí y la siguiente sigue en el calendario. Filtra por temática, tipo o título.';
 
   function syncArchivoEliminarUi() {
     $('btnOrgArchivoEliminar')?.classList.toggle('hidden', archivoSeleccion);
@@ -186,26 +196,60 @@
     syncArchivoEliminarUi();
   }
 
+  let archivoHechos = [];
+
   async function cargarArchivo() {
     try {
-      const res = await apiFetch('/api/organizador/tareas?estado=completada');
+      const [res, resHechos] = await Promise.all([
+        apiFetch('/api/organizador/tareas?estado=completada'),
+        apiFetch('/api/organizador/agenda/hechos')
+      ]);
       const data = await res.json();
       archivo = Array.isArray(data) ? data : [];
+      archivoHechos = resHechos.ok ? await resHechos.json() : [];
+      if (!Array.isArray(archivoHechos)) archivoHechos = [];
       const vigentes = new Set(archivo.map((t) => String(t.id)));
       archivoMarcadas.forEach((id) => {
         if (!vigentes.has(id)) archivoMarcadas.delete(id);
       });
-      const el = $('orgArchivoLista');
-      if (!el) return;
-      el.innerHTML = archivo.length
-        ? archivo.map((t) => `
-            <div class="org-archivo-card${archivoSeleccion ? ' is-selecting' : ''}">
-              ${archivoSeleccion ? `<label class="org-archivo-check"><input type="checkbox" data-org-archivo-check="${t.id}" ${archivoMarcadas.has(String(t.id)) ? 'checked' : ''} aria-label="Seleccionar tarea"/></label>` : ''}
-              ${htmlTarea(t, { archivo: true })}
-            </div>`).join('')
-        : '<p class="hv-empty-table">Aún no hay tareas archivadas.</p>';
-      if (!archivo.length && archivoSeleccion) salirSeleccionArchivo();
+      pintarArchivo();
     } catch (_) { /* ignore */ }
+  }
+
+  function pintarArchivo() {
+    const el = $('orgArchivoLista');
+    if (!el) return;
+    const filtro = $('orgFiltroArchivo')?.value || '';
+    const busca = ($('orgArchivoBuscar')?.value || '').trim().toLowerCase();
+    const tareas = archivo.filter((t) => {
+      if (filtro.startsWith('tipo:')) return false;
+      if (filtro.startsWith('tema:') && t.tematica !== filtro.slice(5)) return false;
+      if (busca && !`${t.titulo} ${t.tematica_label || ''}`.toLowerCase().includes(busca)) return false;
+      return true;
+    });
+    const hechos = archivoHechos.filter((h) => {
+      if (filtro.startsWith('tema:')) return false;
+      if (filtro.startsWith('tipo:') && h.tipo !== filtro.slice(5)) return false;
+      if (busca && !`${h.titulo} ${h.tipo_label || ''} ${h.nota || ''}`.toLowerCase().includes(busca)) return false;
+      return true;
+    });
+    const tareasHtml = tareas.map((t) => `
+      <div class="org-archivo-card${archivoSeleccion ? ' is-selecting' : ''}">
+        ${archivoSeleccion ? `<label class="org-archivo-check"><input type="checkbox" data-org-archivo-check="${t.id}" ${archivoMarcadas.has(String(t.id)) ? 'checked' : ''} aria-label="Seleccionar tarea"/></label>` : ''}
+        ${htmlTarea(t, { archivo: true })}
+      </div>`).join('');
+    const hechosHtml = hechos.map((h) => `
+      <article class="org-task">
+        <h5>${escapeHtml(h.titulo)}</h5>
+        <p>Evento del cronograma marcado como realizado${h.nota ? `: ${escapeHtml(h.nota)}` : '.'}</p>
+        <div class="org-task-meta">
+          <span class="org-pill">${escapeHtml(h.tipo_label || h.tipo || '')}</span>
+          <span class="org-pill">${h.fecha_ocurrencia ? formatFecha(h.fecha_ocurrencia) : ''}</span>
+          <span class="org-pill">Hecho ${h.realizado_en ? formatFechaHora(h.realizado_en) : ''}</span>
+        </div>
+      </article>`).join('');
+    el.innerHTML = (tareasHtml + hechosHtml) || '<p class="hv-empty-table">Nada coincide con el filtro.</p>';
+    if (!tareas.length && archivoSeleccion) salirSeleccionArchivo();
   }
 
   function formatFechaHora(value) {
@@ -369,8 +413,8 @@
       };
       const delDia = [...mes, ...pendientes].filter((e) => fechaEv(e) === diaSel && unico(e));
       const atrasadas = agenda
-        .filter((e) => e.fuente === 'tarea' && pasaTipo(e) && fechaEv(e) && fechaEv(e) < diaSel)
-        .map((e) => ({ ...e, fecha_estado: estadoDe(e.fecha, e.alerta_dias) }));
+        .filter((e) => ['tarea', 'factura', 'contrato_ips', 'kardex'].includes(e.fuente) && pasaTipo(e) && fechaEv(e) && fechaEv(e) < diaSel)
+        .map((e) => ({ ...e, fecha_estado: e.fecha_estado || estadoDe(e.fecha, e.alerta_dias) }));
       const anteriores = [...mes, ...pendientes, ...atrasadas]
         .filter((e) => fechaEv(e) < diaSel && unico(e));
       anteriores.sort((a, b) => fechaEv(b).localeCompare(fechaEv(a))
@@ -378,7 +422,13 @@
       rows = [...delDia, ...anteriores];
     } else {
       const idsMes = new Set(mes.map((e) => String(e.id)));
-      rows = [...pendientes.filter((e) => !idsMes.has(String(e.id))), ...mes];
+      const operativos = agenda.filter((e) =>
+        ['factura', 'contrato_ips', 'kardex'].includes(e.fuente)
+        && pasaTipo(e)
+        && (e.fecha_estado === 'vencido' || e.fecha_estado === 'por_vencer')
+        && !idsMes.has(String(e.id))
+      );
+      rows = [...pendientes.filter((e) => !idsMes.has(String(e.id))), ...operativos, ...mes];
     }
     if (!rows.length) {
       el.innerHTML = '<p class="hv-empty-table">No hay eventos en este mes.</p>';
@@ -390,6 +440,7 @@
       ).join('');
       const banco = e.fuente === 'banco';
       const esTarea = e.fuente === 'tarea';
+      const soloLectura = banco || esTarea || ['factura', 'contrato_ips', 'kardex'].includes(e.fuente);
       return `<article class="org-agenda-card">
         <h5>${escapeHtml(e.titulo)}</h5>
         <div class="org-task-meta">
@@ -404,7 +455,7 @@
         </div>
         <p>${escapeHtml(e.detalle || '')}</p>
         ${obs}
-        ${banco || esTarea ? '' : `<div class="org-task-actions">
+        ${soloLectura ? '' : `<div class="org-task-actions">
           <button type="button" data-org-obs="${e.id}">Observación</button>
           <button type="button" data-org-hecho="${e.id}" data-prueba="${Number(e.requiere_prueba) === 1 ? 1 : 0}" data-titulo="${escapeHtml(e.titulo)}">Marcar realizado</button>
           <button type="button" data-org-edit-ev="${e.id}">Editar</button>
@@ -663,6 +714,8 @@
       if (box.checked) archivoMarcadas.add(id);
       else archivoMarcadas.delete(id);
     });
+    $('orgFiltroArchivo')?.addEventListener('change', pintarArchivo);
+    $('orgArchivoBuscar')?.addEventListener('input', pintarArchivo);
     $('btnOrgArchivoEliminar')?.addEventListener('click', () => {
       setError('orgArchivoError', '');
       if (!archivo.length) {

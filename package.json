@@ -18,12 +18,12 @@
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
     "express-mysql-session": "^3.0.3",
-    "express-rate-limit": "^8.3.2",
+    "express-rate-limit": "^8.7.5",
     "express-session": "^1.19.0",
     "helmet": "^7.2.0",
-    "multer": "^2.4.0",
+    "multer": "^2.5.0",
     "mysql2": "^3.24.6",
-    "nodemailer": "^10.1.2",
+    "nodemailer": "^10.6.1",
     "pdf-lib": "^1.17.1"
   },
   "engines": {
@@ -33,6 +33,7 @@
     "mysql2": "^3.24.6",
     "qs": "^6.16.1",
     "proxy-addr": "^2.0.8",
-    "ip-address": "^10.7.4"
+    "ip-address": "^10.7.4",
+    "body-parser": "^2.4.0"
   }
 }

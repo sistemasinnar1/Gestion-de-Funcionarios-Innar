@@ -25,6 +25,7 @@ const {
   fechaIso
 } = require('../utils/organizador-catalogo');
 const { eventosDesdeBanco } = require('../utils/organizador-banco');
+const { eventosOperacion } = require('../utils/gestion-datos');
 const { estadoFecha, ALERTA_DIAS } = require('../utils/documentos-catalogo');
 
 storage.ensureDirs();
@@ -472,7 +473,8 @@ router.get('/organizador/agenda', requireAuth, async (req, res) => {
         tarea_id: t.id
       };
     });
-    const lista = [...propios, ...banco, ...desdeTareas].sort((a, b) => String(a.fecha || '9999').localeCompare(String(b.fecha || '9999')));
+    const operacion = await eventosOperacion();
+    const lista = [...propios, ...banco, ...desdeTareas, ...operacion].sort((a, b) => String(a.fecha || '9999').localeCompare(String(b.fecha || '9999')));
     res.json(lista);
   } catch (e) {
     res.status(500).json({ error: safeError(e) });
@@ -624,16 +626,39 @@ router.post('/organizador/agenda/:id/realizar', requireAuth, (req, res, next) =>
        VALUES (?, ?, ?, ?, ?)`,
       [id, nota, pruebaNombre, pruebaPath, usuarioId(req) || null]
     );
+    const tipoInfo = TIPOS_AGENDA[row.tipo] || TIPOS_AGENDA.otro;
+    await db.execute(
+      `INSERT INTO org_agenda_hechos
+        (agenda_id, titulo, tipo, tipo_label, fecha_ocurrencia, nota, prueba_nombre, prueba_path, realizado_en, realizado_por)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)`,
+      [id, row.titulo, row.tipo, tipoInfo.label, fechaIso(row.fecha), nota, pruebaNombre, pruebaPath, usuarioId(req) || null]
+    );
     if (row.periodicidad && row.periodicidad !== 'ninguna') {
       const hoy = fechaIso(new Date().toISOString());
       let next = addPeriodo(row.fecha, row.periodicidad, row.fecha);
       while (next && next <= hoy) next = addPeriodo(next, row.periodicidad, row.fecha);
       if (next) await db.execute('UPDATE org_agenda SET fecha = ? WHERE id = ?', [next, id]);
+    } else {
+      await db.execute('UPDATE org_agenda SET activo = 0 WHERE id = ?', [id]);
     }
     const updated = await db.queryOne('SELECT * FROM org_agenda WHERE id = ?', [id]);
     res.json({ ok: true, evento: enriquecerEvento(updated) });
   } catch (e) {
     if (req.file) fs.unlink(req.file.path, () => {});
+    res.status(500).json({ error: safeError(e) });
+  }
+});
+
+router.get('/organizador/agenda/hechos', requireAuth, async (_req, res) => {
+  try {
+    const rows = await db.query(
+      `SELECT h.*, u.nombre AS realizado_por_nombre
+       FROM org_agenda_hechos h
+       LEFT JOIN usuarios u ON u.id = h.realizado_por
+       ORDER BY h.realizado_en DESC, h.id DESC`
+    );
+    res.json(rows);
+  } catch (e) {
     res.status(500).json({ error: safeError(e) });
   }
 });

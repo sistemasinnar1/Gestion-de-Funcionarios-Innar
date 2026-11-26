@@ -14,7 +14,8 @@ const TIPOS_PERSONA = {
 const FORMAS_VINCULACION = {
   contrato_trabajo: 'Contrato de trabajo',
   prestacion_servicios: 'Prestación de servicios',
-  cooperativa: 'Cooperativa'
+  cooperativa: 'Cooperativa',
+  obra: 'Contrato de obra'
 };
 
 /** Periodicidad del examen médico ocupacional según clase de riesgo ARL (meses). */

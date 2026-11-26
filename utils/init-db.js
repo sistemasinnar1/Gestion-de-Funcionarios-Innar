@@ -489,6 +489,171 @@ async function initializeDatabase() {
     console.log(`✓ ${sobrantes.length} archivo(s) reemplazado(s) antiguos se eliminaron`);
   }
 
+  const [formaCol] = await conn.query(
+    `SELECT COLUMN_TYPE AS tipo
+     FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'funcionarios' AND COLUMN_NAME = 'forma_vinculacion'`,
+    [dbName]
+  );
+  if (formaCol[0] && !String(formaCol[0].tipo).includes('obra')) {
+    await conn.query(
+      `ALTER TABLE funcionarios
+       MODIFY forma_vinculacion ENUM('contrato_trabajo', 'prestacion_servicios', 'cooperativa', 'obra') NULL`
+    );
+    console.log('✓ funcionarios: forma de vinculación obra');
+  }
+
+  await conn.query(`
+    CREATE TABLE IF NOT EXISTS org_agenda_hechos (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      agenda_id INT NULL,
+      titulo VARCHAR(220) NOT NULL,
+      tipo VARCHAR(40) NOT NULL,
+      tipo_label VARCHAR(120) NULL,
+      fecha_ocurrencia DATE NULL,
+      nota TEXT NULL,
+      prueba_nombre VARCHAR(255) NULL,
+      prueba_path VARCHAR(500) NULL,
+      realizado_en DATETIME NOT NULL,
+      realizado_por INT NULL,
+      INDEX idx_hecho_fecha (realizado_en)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await conn.query(`
+    CREATE TABLE IF NOT EXISTS kardex_productos (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      nombre VARCHAR(180) NOT NULL,
+      tipo VARCHAR(40) NOT NULL DEFAULT 'insumo',
+      unidad VARCHAR(40) NOT NULL DEFAULT 'unidad',
+      stock_minimo DECIMAL(12,2) NOT NULL DEFAULT 0,
+      activo TINYINT(1) NOT NULL DEFAULT 1,
+      creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await conn.query(`
+    CREATE TABLE IF NOT EXISTS kardex_lotes (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      producto_id INT NOT NULL,
+      proveedor VARCHAR(180) NULL,
+      lote VARCHAR(80) NULL,
+      registro_invima VARCHAR(80) NULL,
+      descripcion VARCHAR(255) NULL,
+      fecha_vencimiento DATE NULL,
+      creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_kardex_lote_prod (producto_id),
+      CONSTRAINT fk_kardex_lote_prod
+        FOREIGN KEY (producto_id) REFERENCES kardex_productos(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await conn.query(`
+    CREATE TABLE IF NOT EXISTS kardex_movimientos (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      producto_id INT NOT NULL,
+      lote_id INT NULL,
+      tipo ENUM('entrada', 'salida') NOT NULL,
+      cantidad DECIMAL(12,2) NOT NULL,
+      fecha DATE NOT NULL,
+      nota VARCHAR(255) NULL,
+      creado_por INT NULL,
+      creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_kardex_mov_prod (producto_id, fecha),
+      CONSTRAINT fk_kardex_mov_prod
+        FOREIGN KEY (producto_id) REFERENCES kardex_productos(id) ON DELETE CASCADE,
+      CONSTRAINT fk_kardex_mov_lote
+        FOREIGN KEY (lote_id) REFERENCES kardex_lotes(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await conn.query(`
+    CREATE TABLE IF NOT EXISTS guias_procesos (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      padre_id INT NULL,
+      nombre VARCHAR(180) NOT NULL,
+      encargado VARCHAR(150) NULL,
+      cargos VARCHAR(255) NULL,
+      descripcion TEXT NULL,
+      orden INT NOT NULL DEFAULT 0,
+      INDEX idx_guia_proceso_padre (padre_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await conn.query(`
+    CREATE TABLE IF NOT EXISTS guias_docs (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      proceso_id INT NULL,
+      tipo ENUM('rit', 'funcion', 'guia', 'protocolo', 'procedimiento') NOT NULL,
+      titulo VARCHAR(220) NOT NULL,
+      cuerpo MEDIUMTEXT NULL,
+      video_url VARCHAR(500) NULL,
+      etiquetas VARCHAR(400) NULL,
+      actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_guia_doc_proceso (proceso_id),
+      CONSTRAINT fk_guia_doc_proceso
+        FOREIGN KEY (proceso_id) REFERENCES guias_procesos(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await conn.query(`
+    CREATE TABLE IF NOT EXISTS guias_revisiones (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      doc_id INT NOT NULL,
+      titulo VARCHAR(220) NOT NULL,
+      cuerpo MEDIUMTEXT NULL,
+      video_url VARCHAR(500) NULL,
+      etiquetas VARCHAR(400) NULL,
+      estado ENUM('pendiente', 'aprobada', 'rechazada') NOT NULL DEFAULT 'pendiente',
+      nota_admin VARCHAR(500) NULL,
+      creado_por INT NULL,
+      creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_guia_rev_doc (doc_id, estado),
+      CONSTRAINT fk_guia_rev_doc
+        FOREIGN KEY (doc_id) REFERENCES guias_docs(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await conn.query(`
+    CREATE TABLE IF NOT EXISTS facturas (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      tipo ENUM('pagar', 'cobrar') NOT NULL,
+      tercero VARCHAR(180) NOT NULL,
+      numero VARCHAR(60) NULL,
+      concepto VARCHAR(255) NOT NULL,
+      valor DECIMAL(14,2) NOT NULL DEFAULT 0,
+      fecha_vencimiento DATE NOT NULL,
+      alerta_dias INT NOT NULL DEFAULT 8,
+      estado ENUM('pendiente', 'cerrada') NOT NULL DEFAULT 'pendiente',
+      creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_factura_vence (estado, fecha_vencimiento)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await conn.query(`
+    CREATE TABLE IF NOT EXISTS contratos_ips (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      tipo ENUM('arrendamiento', 'obra', 'prestacion_servicios') NOT NULL,
+      tercero VARCHAR(180) NOT NULL,
+      descripcion VARCHAR(255) NULL,
+      fecha_inicio DATE NULL,
+      fecha_terminacion DATE NOT NULL,
+      alerta_dias INT NOT NULL DEFAULT 32,
+      activo TINYINT(1) NOT NULL DEFAULT 1,
+      creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_contrato_ips_fin (activo, fecha_terminacion)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await conn.query(`
+    CREATE TABLE IF NOT EXISTS escalas_salariales (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      nombre VARCHAR(150) NOT NULL,
+      valor_mensual DECIMAL(14,2) NOT NULL,
+      orden INT NOT NULL DEFAULT 0
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
   const adminEmail = (process.env.ADMIN_EMAIL || 'admin@innar.local').trim().toLowerCase();
   const [rows] = await conn.query('SELECT COUNT(*) AS total FROM usuarios');
   if (rows[0].total === 0) {
