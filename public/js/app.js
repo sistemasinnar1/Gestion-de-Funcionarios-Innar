@@ -692,9 +692,8 @@ function renderRequisitos(requisitos, progreso, readOnly) {
     }
   }
   if (sub) {
-    sub.textContent = readOnly
-      ? 'Esta carpeta está inactiva. Puedes imprimirla o reactivarla.'
-      : 'Cada documento tiene su espacio. Arrastra un archivo al slot o usa Subir.';
+    sub.hidden = !readOnly;
+    sub.textContent = readOnly ? 'Carpeta inactiva.' : '';
   }
 }
 
@@ -791,13 +790,13 @@ function renderContratos(lista, readOnly) {
       alerta.hidden = false;
       alerta.className = 'hv-missing-chip';
       alerta.innerHTML = laboral && !vigenciaPasada
-        ? `${ICON_ALERT}<span>Se venció el plazo para preavisar${fin ? `. La vigencia termina el ${formatFecha(fin)}` : ''}. Carga el preaviso o el otrosí.</span>`
-        : `${ICON_ALERT}<span>La vigencia terminó${fin ? ` el ${formatFecha(fin)}` : ''}${laboral ? ' y no hay preaviso ni otrosí nuevo' : ''}.</span>`;
+        ? `${ICON_ALERT}<span>Plazo de preaviso vencido${fin ? `. Termina el ${formatFecha(fin)}` : ''}.</span>`
+        : `${ICON_ALERT}<span>Vigencia terminada${fin ? ` el ${formatFecha(fin)}` : ''}.</span>`;
     } else if (prox === 'por_vencer') {
       alerta.hidden = false;
       alerta.className = 'hv-missing-chip';
       alerta.innerHTML = laboral
-        ? `${ICON_ALERT}<span>Hay que cargar el preaviso o el otrosí${fin ? `. La vigencia termina el ${formatFecha(fin)}` : ''}. El plazo es un poco antes de los 30 días.</span>`
+        ? `${ICON_ALERT}<span>Falta preaviso u otrosí${fin ? `. Termina el ${formatFecha(fin)}` : ''}.</span>`
         : `${ICON_ALERT}<span>Última vigencia por vencer${fin ? ` el ${formatFecha(fin)}` : ''}.</span>`;
     } else {
       alerta.hidden = true;
@@ -1191,8 +1190,8 @@ function abrirDialogoEstado() {
   const activo = fichaActiva();
   $('hvInactivarTitulo').textContent = activo ? 'Inactivar colaborador' : 'Reactivar colaborador';
   $('hvInactivarTexto').textContent = activo
-    ? 'Para inactivar debes adjuntar el paz y salvo y la liquidación realizada. La carpeta se oculta del tablero; los archivos se conservan.'
-    : 'La ficha vuelve al banco activo y se puede seguir cargando documentos.';
+    ? 'Adjunta paz y salvo y liquidación.'
+    : 'La ficha vuelve al banco.';
   $('btnHvInactivarOk').textContent = activo ? 'Inactivar' : 'Reactivar';
   const docs = $('hvInactivarDocs');
   if (docs) docs.classList.toggle('hidden', !activo);
@@ -1344,7 +1343,7 @@ function setupHojasVida() {
   $('btnHvEliminar')?.addEventListener('click', () => {
     if (!hvFolderData?.funcionario) return;
     const f = hvFolderData.funcionario;
-    $('hvEliminarTexto').textContent = `Se va a borrar a ${f.nombres} ${f.apellidos}, la foto y todos los documentos. No se puede deshacer. Si solo deja de trabajar aquí, usa Inactivar.`;
+    $('hvEliminarTexto').textContent = `Se borra a ${f.nombres} ${f.apellidos}, la foto y los documentos. No se puede deshacer.`;
     setError('hvEliminarError', '');
     $('dlgHvEliminar').showModal();
   });
@@ -1604,13 +1603,13 @@ function setupHojasVida() {
     if (firma) firma.required = esPreaviso;
     if (firmaLabel) {
       firmaLabel.textContent = esPreaviso
-        ? 'Fecha en que se le hizo firmar el preaviso'
+        ? 'Fecha de firma del preaviso'
         : 'Fecha de firma';
     }
     if (firmaHint) {
       firmaHint.textContent = esPreaviso
-        ? 'Solo esta fecha. El preaviso no pide inicio ni terminación.'
-        : 'Informativa; no reemplaza la fecha de inicio.';
+        ? 'Solo la fecha de firma.'
+        : 'No cambia la fecha de inicio.';
     }
   }
 
@@ -1631,7 +1630,7 @@ function setupHojasVida() {
     setError('hvContratoError', '');
     const tipo = $('hvContratoTipo').value;
     if (tipo === 'preaviso' && !$('hvContratoFirma').value) {
-      setError('hvContratoError', 'Indica la fecha en que se le hizo firmar el preaviso');
+      setError('hvContratoError', 'Indica la fecha de firma del preaviso');
       return;
     }
     if (tipo !== 'preaviso' && !$('hvContratoInicio').value) {

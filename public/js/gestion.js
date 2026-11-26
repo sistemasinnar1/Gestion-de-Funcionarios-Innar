@@ -99,7 +99,7 @@
     box.innerHTML = `<div class="hv-panel-head">
       <div>
         <h3 class="hv-section-title">${escapeHtml(data.producto.nombre)}</h3>
-        <p class="hv-slots-sub">Saldo ${data.producto.stock} ${escapeHtml(data.producto.unidad)}. Cada entrada puede tener proveedor, lote e INVIMA distintos.</p>
+        <p class="hv-slots-sub">Saldo ${data.producto.stock} ${escapeHtml(data.producto.unidad)}.</p>
       </div>
       <div class="hv-slots-actions">
         <button type="button" class="btn-soft" id="btnKxMov">Entrada o salida</button>
@@ -159,7 +159,7 @@
               <button type="button" data-rev="${r.id}" data-estado="rechazada">Rechazar</button>
             </div>
           </article>`).join('')
-        : (pendientes.length ? '<p class="hv-slots-sub">Hay ediciones esperando aprobación de administración o calidad.</p>' : '');
+        : (pendientes.length ? '<p class="hv-slots-sub">Ediciones pendientes de aprobación.</p>' : '');
       const docs = data.docs || [];
       $('guiasMapa').innerHTML = procesosCache.map((p) => {
         const hijos = docs.filter((d) => d.proceso_id === p.id);

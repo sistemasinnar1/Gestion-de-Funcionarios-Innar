@@ -176,7 +176,7 @@
     }
   }
 
-  const ARCHIVO_HINT = 'Tareas cerradas y eventos del cronograma ya realizados. Si el evento es periódico, esta fecha queda aquí y la siguiente sigue en el calendario. Filtra por temática, tipo o título.';
+  const ARCHIVO_HINT = 'Tareas cerradas y eventos realizados.';
 
   function syncArchivoEliminarUi() {
     $('btnOrgArchivoEliminar')?.classList.toggle('hidden', archivoSeleccion);
@@ -185,7 +185,7 @@
     const hint = $('orgArchivoHint');
     if (hint) {
       hint.textContent = archivoSeleccion
-        ? 'Marca una o varias tareas y pulsa Eliminar seleccionadas.'
+        ? 'Marca las que vas a eliminar.'
         : ARCHIVO_HINT;
     }
   }
@@ -694,8 +694,8 @@
         const t = buscarTarea($('orgCompletarId').value);
         $('orgCompletarLead').textContent = t?.titulo || '';
         $('orgCompletarHint').textContent = completarRequiere
-          ? 'Esta tarea exige archivo o una descripción de cómo se completó.'
-          : 'Opcional: deja una nota. Quedará la fecha y hora en trazabilidad.';
+          ? 'Archivo o nota, obligatorio.'
+          : '';
         $('orgCompletarTexto').value = '';
         if ($('orgCompletarArchivo')) $('orgCompletarArchivo').value = '';
         setError('orgCompletarError', '');
@@ -886,8 +886,8 @@
         $('orgRealizarId').value = hecho.getAttribute('data-org-hecho');
         $('orgRealizarLead').textContent = hecho.getAttribute('data-titulo') || '';
         $('orgRealizarHint').textContent = pide
-          ? 'Este evento exige archivo o una descripción de cómo se realizó. La próxima fecha periódica se calcula sola.'
-          : 'La nota es opcional. Si es periódico, la siguiente fecha queda programada.';
+          ? 'Archivo o nota, obligatorio.'
+          : '';
         $('orgRealizarTexto').value = '';
         if ($('orgRealizarArchivo')) $('orgRealizarArchivo').value = '';
         $('orgRealizarId').dataset.prueba = pide ? '1' : '0';
